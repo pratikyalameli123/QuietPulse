@@ -1,4 +1,4 @@
-# PersonalDashboard
+# Personal Dashboard
 
 A read-only personal home dashboard that combines my to-do app and gym tracker into one page. It shows today's tasks, focus tasks, this week's gym progress, and a GitHub-style monthly activity heatmap.
 
