@@ -59,8 +59,15 @@ var HEATMAP_CONFIG = {
     viewYear: new Date().getFullYear(),
     viewMonth: new Date().getMonth(),
     lastFocusRefreshAt: 0,
-    activeTooltipCell: null
+    activeTooltipCell: null,
+    hasPlayedEntrance: false,
+    monthSwitchTimer: null,
+    rafIds: {}
   };
+
+  function prefersReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
 
   /* -------------------- DOM Refs -------------------- */
 
@@ -218,23 +225,32 @@ var HEATMAP_CONFIG = {
     return 'Synced ' + days + 'd ago';
   }
 
+  function setSyncLabelText(nextText) {
+    if (dom.syncLabel.textContent === nextText) return;
+    dom.syncLabel.textContent = nextText;
+    if (prefersReducedMotion()) return;
+    dom.syncLabel.classList.remove('is-fading');
+    void dom.syncLabel.offsetWidth;
+    dom.syncLabel.classList.add('is-fading');
+  }
+
   function renderSyncChip() {
     dom.syncBtn.classList.toggle('is-syncing', state.isSyncing);
     if (state.isSyncing) {
-      dom.syncLabel.textContent = 'Syncing...';
+      setSyncLabelText('Syncing...');
       return;
     }
     if (isDemoMode) {
-      dom.syncLabel.textContent = 'Sample data';
+      setSyncLabelText('Sample data');
       return;
     }
     if (state.isOffline) {
-      dom.syncLabel.textContent = state.lastFetchedAt
+      setSyncLabelText(state.lastFetchedAt
         ? 'Offline · ' + formatRelativeTime(state.lastFetchedAt).replace('Synced ', '')
-        : 'Offline';
+        : 'Offline');
       return;
     }
-    dom.syncLabel.textContent = formatRelativeTime(state.lastFetchedAt);
+    setSyncLabelText(formatRelativeTime(state.lastFetchedAt));
   }
 
   function renderNotice() {
@@ -251,7 +267,36 @@ var HEATMAP_CONFIG = {
 
   /* -------------------- Summary Cards Rendering -------------------- */
 
-  function renderTodayTasksCard(todoData, todayKey) {
+  function animateCount(key, targetValue, formatter, el) {
+    if (state.rafIds[key]) {
+      cancelAnimationFrame(state.rafIds[key]);
+      state.rafIds[key] = 0;
+    }
+    if (prefersReducedMotion() || targetValue <= 0) {
+      el.textContent = formatter(targetValue);
+      return;
+    }
+    var duration = 380;
+    var start = null;
+    el.textContent = formatter(0);
+    function step(ts) {
+      if (start === null) start = ts;
+      var elapsed = ts - start;
+      var t = Math.min(1, elapsed / duration);
+      var eased = 1 - Math.pow(1 - t, 3);
+      var current = Math.round(eased * targetValue);
+      el.textContent = formatter(current);
+      if (t < 1) {
+        state.rafIds[key] = requestAnimationFrame(step);
+      } else {
+        el.textContent = formatter(targetValue);
+        state.rafIds[key] = 0;
+      }
+    }
+    state.rafIds[key] = requestAnimationFrame(step);
+  }
+
+  function renderTodayTasksCard(todoData, todayKey, animateEntrance) {
     var summary = L.getTodayTasksSummary(todoData, todayKey);
 
     if (summary.overdueCount > 0) {
@@ -261,10 +306,24 @@ var HEATMAP_CONFIG = {
       dom.overdueChip.hidden = true;
     }
 
-    dom.todayRatio.textContent = summary.done + ' / ' + summary.total;
+    var formatRatio = function (val) { return val + ' / ' + summary.total; };
+    if (animateEntrance) {
+      animateCount('todayRatio', summary.done, formatRatio, dom.todayRatio);
+    } else {
+      dom.todayRatio.textContent = formatRatio(summary.done);
+    }
 
-    var pct = summary.total > 0 ? Math.round((summary.done / summary.total) * 100) : 0;
-    dom.todayProgressFill.style.width = pct + '%';
+    var ratio = summary.total > 0 ? Math.min(1, summary.done / summary.total) : 0;
+    if (animateEntrance && !prefersReducedMotion()) {
+      dom.todayProgressFill.style.setProperty('--progress', '0');
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          dom.todayProgressFill.style.setProperty('--progress', String(ratio));
+        });
+      });
+    } else {
+      dom.todayProgressFill.style.setProperty('--progress', String(ratio));
+    }
     dom.todayProgressTrack.setAttribute('aria-valuenow', String(summary.done));
     dom.todayProgressTrack.setAttribute('aria-valuemax', String(summary.total));
     dom.todayProgressTrack.setAttribute('aria-label', summary.done + ' of ' + summary.total + ' tasks completed');
@@ -320,9 +379,16 @@ var HEATMAP_CONFIG = {
     }
   }
 
-  function renderGymCards(gymSummary) {
+  function renderGymCards(gymSummary, animateEntrance) {
     var count = gymSummary.weekCount;
-    dom.gymWeekCount.textContent = count + (count === 1 ? ' workout' : ' workouts');
+    var formatWorkouts = function (val) {
+      return val + (val === 1 ? ' workout' : ' workouts');
+    };
+    if (animateEntrance) {
+      animateCount('gymWeekCount', count, formatWorkouts, dom.gymWeekCount);
+    } else {
+      dom.gymWeekCount.textContent = formatWorkouts(count);
+    }
 
     if (gymSummary.lastWorkout) {
       var dStr = gymSummary.lastWorkout.date ? L.formatDayMonth(gymSummary.lastWorkout.date) : '';
@@ -379,8 +445,11 @@ var HEATMAP_CONFIG = {
 
   /* -------------------- Heatmap Rendering & Tooltip -------------------- */
 
+  var WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
   function hidePopover() {
-    dom.heatmapPopover.hidden = true;
+    dom.heatmapPopover.classList.remove('is-visible');
+    dom.heatmapPopover.setAttribute('aria-hidden', 'true');
     state.activeTooltipCell = null;
   }
 
@@ -390,26 +459,39 @@ var HEATMAP_CONFIG = {
     span.textContent = tooltipText;
     dom.heatmapTooltip.replaceChildren(span);
 
+    dom.heatmapPopover.textContent = tooltipText;
     var wrapRect = dom.heatmapWrapper.getBoundingClientRect();
     var cellRect = cellBtn.getBoundingClientRect();
+    var popWidth = dom.heatmapPopover.offsetWidth || 100;
+    var halfW = popWidth / 2;
+
     var rawLeft = cellRect.left - wrapRect.left + (cellRect.width / 2);
-    var minLeft = 56;
-    var maxLeft = Math.max(minLeft, wrapRect.width - 56);
-    var clampedLeft = Math.min(maxLeft, Math.max(minLeft, rawLeft));
+    var minScreenLeft = (8 - wrapRect.left) + halfW;
+    var maxScreenLeft = (window.innerWidth - 8 - wrapRect.left) - halfW;
+    var clampedLeft = Math.min(maxScreenLeft, Math.max(minScreenLeft, rawLeft));
     var top = cellRect.top - wrapRect.top;
 
-    dom.heatmapPopover.textContent = tooltipText;
     dom.heatmapPopover.style.left = clampedLeft + 'px';
     dom.heatmapPopover.style.top = top + 'px';
-    dom.heatmapPopover.hidden = false;
+    dom.heatmapPopover.setAttribute('aria-hidden', 'false');
+    dom.heatmapPopover.classList.add('is-visible');
     state.activeTooltipCell = cellBtn;
   }
 
-  function renderHeatmap() {
+  function renderHeatmap(options) {
+    var opts = options || {};
+    var animateCells = Boolean(opts.animateCells) && !prefersReducedMotion();
+    var direction = opts.direction || '';
     var todayKey = L.getTodayKey();
     var data = L.buildMonthHeatmapData(
       state.viewYear,
       state.viewMonth,
+      state.todoData,
+      state.gymData,
+      HEATMAP_CONFIG,
+      todayKey
+    );
+    var streaks = L.computeHeatmapStreaks(
       state.todoData,
       state.gymData,
       HEATMAP_CONFIG,
@@ -425,95 +507,182 @@ var HEATMAP_CONFIG = {
     defaultHint.textContent = 'Tap or hover a block for details';
     dom.heatmapTooltip.replaceChildren(defaultHint);
 
-    // Day numbers header row (1, 5, 10, 15, 20, 25, 30)
-    var ticksRow = document.createElement('div');
-    ticksRow.className = 'hm-row';
-
-    var leftSpacer = document.createElement('div');
-    leftSpacer.setAttribute('aria-hidden', 'true');
-    ticksRow.appendChild(leftSpacer);
-
-    var ticksGrid = document.createElement('div');
-    ticksGrid.className = 'hm-ticks-grid';
-    ticksGrid.style.setProperty('--days', String(data.daysInMonth));
-
-    var markers = { 1: true, 5: true, 10: true, 15: true, 20: true, 25: true, 30: true };
-    for (var d = 1; d <= data.daysInMonth; d++) {
-      var tick = document.createElement('span');
-      tick.className = 'hm-tick tabular-nums';
-      tick.textContent = markers[d] ? String(d) : '';
-      ticksGrid.appendChild(tick);
+    var rowsCard = document.createElement('div');
+    rowsCard.className = 'hm-rows-card';
+    if (direction && !prefersReducedMotion()) {
+      rowsCard.classList.add(direction === 'prev' ? 'is-entering-prev' : 'is-entering-next');
     }
-    ticksRow.appendChild(ticksGrid);
 
-    var rightSpacer = document.createElement('div');
-    rightSpacer.setAttribute('aria-hidden', 'true');
-    ticksRow.appendChild(rightSpacer);
-    dom.heatmapContainer.appendChild(ticksRow);
-
-    // Four activity rows
     for (var r = 0; r < data.rows.length; r++) {
       var row = data.rows[r];
-      var rowEl = document.createElement('div');
-      rowEl.className = 'hm-row';
+      var rowItem = document.createElement('div');
+      rowItem.className = 'hm-row-item';
+
+      // Row Header: colored dot + label on left, N days + current streak on right
+      var rowHead = document.createElement('div');
+      rowHead.className = 'hm-row-head';
+
+      var titleWrap = document.createElement('div');
+      titleWrap.className = 'hm-row-title';
+
+      var dotEl = document.createElement('span');
+      dotEl.className = 'hm-dot hm-dot-' + row.id;
+      dotEl.setAttribute('aria-hidden', 'true');
 
       var labelEl = document.createElement('span');
       labelEl.className = 'hm-label';
       labelEl.textContent = row.label;
-      rowEl.appendChild(labelEl);
 
-      var cellsGrid = document.createElement('div');
-      cellsGrid.className = 'hm-cells-grid';
-      cellsGrid.style.setProperty('--days', String(data.daysInMonth));
+      titleWrap.appendChild(dotEl);
+      titleWrap.appendChild(labelEl);
 
-      for (var c = 0; c < row.cells.length; c++) {
-        (function (cell, rowMeta) {
-          var btn = document.createElement('button');
-          btn.type = 'button';
-          var cls = 'hm-cell hm-l' + cell.level;
-          if (cell.isToday) cls += ' is-today';
-          if (cell.isFuture) cls += ' is-future';
-          btn.className = cls;
-
-          var unit = cell.count === 1 ? rowMeta.unitSingular : rowMeta.unitPlural;
-          var countText = cell.count === 0 ? 'No activity' : (cell.count + ' ' + unit);
-          var tipText = cell.day + ' ' + data.shortMonth + ': ' + countText;
-
-          btn.setAttribute('aria-label', rowMeta.label + ', ' + tipText);
-
-          btn.addEventListener('mouseenter', function () {
-            showCellTooltip(btn, tipText);
-          });
-          btn.addEventListener('focus', function () {
-            showCellTooltip(btn, tipText);
-          });
-          btn.addEventListener('mouseleave', function () {
-            if (state.activeTooltipCell === btn) hidePopover();
-          });
-          btn.addEventListener('blur', function () {
-            if (state.activeTooltipCell === btn) hidePopover();
-          });
-          btn.addEventListener('click', function (e) {
-            e.stopPropagation();
-            showCellTooltip(btn, tipText);
-          });
-
-          cellsGrid.appendChild(btn);
-        })(row.cells[c], row);
-      }
-
-      rowEl.appendChild(cellsGrid);
+      var statsWrap = document.createElement('div');
+      statsWrap.className = 'hm-row-stats';
 
       var totalEl = document.createElement('span');
       totalEl.className = 'hm-total tabular-nums';
       totalEl.textContent = row.activeDays + (row.activeDays === 1 ? ' day' : ' days');
-      rowEl.appendChild(totalEl);
 
-      dom.heatmapContainer.appendChild(rowEl);
+      var streakCount = streaks[row.id] || 0;
+      var streakEl = document.createElement('span');
+      streakEl.className = 'hm-streak tabular-nums' + (streakCount > 0 ? ' is-active' : '');
+      streakEl.textContent = streakCount + 'd streak';
+
+      statsWrap.appendChild(totalEl);
+      statsWrap.appendChild(streakEl);
+
+      rowHead.appendChild(titleWrap);
+      rowHead.appendChild(statsWrap);
+      rowItem.appendChild(rowHead);
+
+      // Grid block: weekday letters above the first row, then full-width cells grouped by week
+      var gridBlock = document.createElement('div');
+      gridBlock.className = 'hm-grid-block';
+
+      if (r === 0) {
+        var weekdaysRow = document.createElement('div');
+        weekdaysRow.className = 'hm-weekdays-row';
+        weekdaysRow.setAttribute('aria-hidden', 'true');
+        for (var wd = 0; wd < row.cells.length; wd++) {
+          var wdCell = row.cells[wd];
+          var dow = L.fromDateKey(wdCell.dateKey).getDay();
+          var isWeekEnd = dow === 0 && wd < row.cells.length - 1;
+          var tick = document.createElement('span');
+          tick.className = 'hm-weekday-tick' + (isWeekEnd ? ' is-week-end' : '');
+          tick.textContent = WEEKDAY_LETTERS[dow];
+          weekdaysRow.appendChild(tick);
+        }
+        gridBlock.appendChild(weekdaysRow);
+      }
+
+      var cellsRow = document.createElement('div');
+      cellsRow.className = 'hm-cells-row';
+
+      for (var c = 0; c < row.cells.length; c++) {
+        (function (cell, colIdx, rowMeta) {
+          var dow = L.fromDateKey(cell.dateKey).getDay();
+          var isWeekEnd = dow === 0 && colIdx < rowMeta.cells.length - 1;
+
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          var cls = 'hm-cell hm-l' + cell.level;
+          if (isWeekEnd) cls += ' is-week-end';
+          if (cell.isToday) cls += ' is-today';
+          if (cell.isFuture) cls += ' is-future';
+          if (animateCells) cls += ' is-pop';
+          btn.className = cls;
+          if (animateCells) {
+            btn.style.setProperty('--col', String(colIdx));
+          }
+
+          var unit = cell.count === 1 ? rowMeta.unitSingular : rowMeta.unitPlural;
+          var countText = cell.count === 0 ? 'No activity' : (cell.count + ' ' + unit);
+          var tipText = cell.day + ' ' + data.shortMonth + ': ' + countText;
+          btn.setAttribute('aria-label', rowMeta.label + ', ' + tipText);
+
+          if (cell.isFuture) {
+            btn.disabled = true;
+            btn.tabIndex = -1;
+            btn.setAttribute('aria-disabled', 'true');
+          } else {
+            btn.addEventListener('mouseenter', function () {
+              showCellTooltip(btn, tipText);
+            });
+            btn.addEventListener('focus', function () {
+              showCellTooltip(btn, tipText);
+            });
+            btn.addEventListener('mouseleave', function () {
+              if (state.activeTooltipCell === btn) hidePopover();
+            });
+            btn.addEventListener('blur', function () {
+              if (state.activeTooltipCell === btn) hidePopover();
+            });
+            btn.addEventListener('click', function (e) {
+              e.stopPropagation();
+              showCellTooltip(btn, tipText);
+            });
+          }
+
+          cellsRow.appendChild(btn);
+        })(row.cells[c], c, row);
+      }
+
+      gridBlock.appendChild(cellsRow);
+      rowItem.appendChild(gridBlock);
+      rowsCard.appendChild(rowItem);
     }
+
+    dom.heatmapContainer.appendChild(rowsCard);
+  }
+
+  function switchMonth(delta, direction) {
+    if (state.monthSwitchTimer) {
+      clearTimeout(state.monthSwitchTimer);
+      state.monthSwitchTimer = null;
+    }
+
+    state.viewMonth += delta;
+    if (state.viewMonth < 0) {
+      state.viewMonth = 11;
+      state.viewYear -= 1;
+    } else if (state.viewMonth > 11) {
+      state.viewMonth = 0;
+      state.viewYear += 1;
+    }
+
+    var currentCard = dom.heatmapContainer.querySelector('.hm-rows-card');
+    if (!currentCard || prefersReducedMotion()) {
+      renderHeatmap({ animateCells: !prefersReducedMotion(), direction: direction });
+      return;
+    }
+
+    hidePopover();
+    dom.heatmapMonthLabel.textContent = L.formatMonthYear(state.viewYear, state.viewMonth);
+    currentCard.classList.remove('is-entering-prev', 'is-entering-next');
+    currentCard.classList.add(direction === 'prev' ? 'is-exiting-prev' : 'is-exiting-next');
+
+    state.monthSwitchTimer = setTimeout(function () {
+      state.monthSwitchTimer = null;
+      renderHeatmap({ animateCells: true, direction: direction });
+    }, 150);
   }
 
   /* -------------------- Full Dashboard Render -------------------- */
+
+  function triggerSummaryEntrance() {
+    if (prefersReducedMotion()) return;
+    var cards = dom.dashboardContent.querySelectorAll('.summary-card');
+    for (var i = 0; i < cards.length; i++) {
+      (function (card) {
+        card.classList.remove('is-entering');
+        void card.offsetWidth;
+        card.classList.add('is-entering');
+        card.addEventListener('animationend', function () {
+          card.classList.remove('is-entering');
+        }, { once: true });
+      })(cards[i]);
+    }
+  }
 
   function renderDashboard() {
     renderHeader();
@@ -528,12 +697,18 @@ var HEATMAP_CONFIG = {
     dom.dashboardContent.hidden = showEmpty;
 
     if (!showEmpty) {
+      var animateEntrance = !state.hasPlayedEntrance;
+      state.hasPlayedEntrance = true;
+
       var now = new Date();
       var todayKey = L.getTodayKey(now);
-      renderTodayTasksCard(state.todoData, todayKey);
+      if (animateEntrance) {
+        triggerSummaryEntrance();
+      }
+      renderTodayTasksCard(state.todoData, todayKey, animateEntrance);
       renderFocusCard(state.todoData, todayKey);
-      renderGymCards(L.getGymSummary(state.gymData, now));
-      renderHeatmap();
+      renderGymCards(L.getGymSummary(state.gymData, now), animateEntrance);
+      renderHeatmap({ animateCells: animateEntrance });
     }
   }
 
@@ -698,26 +873,17 @@ var HEATMAP_CONFIG = {
       state.lastFetchedAt = 0;
       state.noticeText = '';
       state.noticeIsError = false;
+      state.hasPlayedEntrance = false;
       dom.signinError.hidden = true;
       showView('signin');
     });
 
     dom.prevMonthBtn.addEventListener('click', function () {
-      state.viewMonth -= 1;
-      if (state.viewMonth < 0) {
-        state.viewMonth = 11;
-        state.viewYear -= 1;
-      }
-      renderHeatmap();
+      switchMonth(-1, 'prev');
     });
 
     dom.nextMonthBtn.addEventListener('click', function () {
-      state.viewMonth += 1;
-      if (state.viewMonth > 11) {
-        state.viewMonth = 0;
-        state.viewYear += 1;
-      }
-      renderHeatmap();
+      switchMonth(1, 'next');
     });
 
     document.addEventListener('click', function () {

@@ -732,6 +732,106 @@
     };
   }
 
+  function computeHeatmapStreaks(todoData, gymData, config, todayKey) {
+    var gateRe = buildKeywordRegex(config.keywords.GATE);
+    var sdeRe = buildKeywordRegex(config.keywords.SDE_DSA);
+
+    var planNameById = {};
+    var plans = (todoData && Array.isArray(todoData.plans)) ? todoData.plans : [];
+    for (var p = 0; p < plans.length; p++) {
+      var plan = plans[p];
+      if (plan && plan.id) planNameById[plan.id] = plan.title || plan.name || '';
+    }
+
+    var gymActive = {};
+    var weeks = (gymData && gymData.weeks) || {};
+    var weekKeys = Object.keys(weeks);
+    for (var w = 0; w < weekKeys.length; w++) {
+      var sessions = (weeks[weekKeys[w]] && Array.isArray(weeks[weekKeys[w]].sessions))
+        ? weeks[weekKeys[w]].sessions
+        : [];
+      for (var s = 0; s < sessions.length; s++) {
+        var sess = sessions[s];
+        if (sess && sess.finished && typeof sess.date === 'string') {
+          gymActive[sess.date] = true;
+        }
+      }
+    }
+
+    var testActive = {};
+    var seriesList = (todoData && Array.isArray(todoData.testSeries)) ? todoData.testSeries : [];
+    for (var ts = 0; ts < seriesList.length; ts++) {
+      var series = seriesList[ts];
+      var subjects = (series && Array.isArray(series.subjects)) ? series.subjects : [];
+      for (var sb = 0; sb < subjects.length; sb++) {
+        var tests = (subjects[sb] && Array.isArray(subjects[sb].tests)) ? subjects[sb].tests : [];
+        for (var tIdx = 0; tIdx < tests.length; tIdx++) {
+          var test = tests[tIdx];
+          if (test && typeof test.date === 'string' && (test.status === 'attempted' || test.status === 'analysed')) {
+            testActive[test.date] = true;
+          }
+        }
+      }
+    }
+
+    var gateActive = {};
+    var sdeActive = {};
+    var tasksMap = (todoData && todoData.tasks) || {};
+    var allDateKeys = Object.keys(tasksMap);
+    for (var k = 0; k < allDateKeys.length; k++) {
+      var dKey = allDateKeys[k];
+      if (!DATE_KEY_RE.test(dKey)) continue;
+      var dayList = tasksMap[dKey];
+      if (!Array.isArray(dayList)) continue;
+      for (var ti = 0; ti < dayList.length; ti++) {
+        var task = dayList[ti];
+        if (!task) continue;
+        var text = getTaskSearchText(task, planNameById);
+        var isGate = Boolean(gateRe && gateRe.test(text));
+        var isSde = Boolean(sdeRe && sdeRe.test(text));
+        if (!isGate && !isSde) continue;
+
+        if (isRepeatingTask(task)) {
+          if (task.completedDates && typeof task.completedDates === 'object') {
+            var cdKeys = Object.keys(task.completedDates);
+            for (var c = 0; c < cdKeys.length; c++) {
+              if (task.completedDates[cdKeys[c]]) {
+                if (isGate) gateActive[cdKeys[c]] = true;
+                if (isSde) sdeActive[cdKeys[c]] = true;
+              }
+            }
+          }
+        } else if (task.done) {
+          if (isGate) gateActive[dKey] = true;
+          if (isSde) sdeActive[dKey] = true;
+        }
+      }
+    }
+
+    function calcStreak(activeMap) {
+      var streak = 0;
+      var dt = fromDateKey(todayKey);
+      for (var i = 0; i <= 365; i++) {
+        var key = toDateKey(dt);
+        if (activeMap[key]) {
+          streak += 1;
+        } else if (i > 0) {
+          // Incomplete today does not break yesterday's ongoing streak.
+          break;
+        }
+        dt.setDate(dt.getDate() - 1);
+      }
+      return streak;
+    }
+
+    return {
+      'gym': calcStreak(gymActive),
+      'gate-tasks': calcStreak(gateActive),
+      'gate-tests': calcStreak(testActive),
+      'sde-dsa': calcStreak(sdeActive)
+    };
+  }
+
   global.DashboardLogic = {
     pad2: pad2,
     toDateKey: toDateKey,
@@ -754,6 +854,7 @@
     getNextWorkoutId: getNextWorkoutId,
     getGymSummary: getGymSummary,
     hasGymContent: hasGymContent,
-    buildMonthHeatmapData: buildMonthHeatmapData
+    buildMonthHeatmapData: buildMonthHeatmapData,
+    computeHeatmapStreaks: computeHeatmapStreaks
   };
 })(window);
