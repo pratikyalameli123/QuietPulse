@@ -58,12 +58,26 @@
     writeStorage(SESSION_STORAGE_KEY, session);
   }
 
+  function unwrapDataset(raw) {
+    var cur = raw;
+    for (var depth = 0; depth < 2; depth++) {
+      if (!cur || typeof cur !== 'object' || Array.isArray(cur)) return null;
+      if (cur.data && typeof cur.data === 'object' && !Array.isArray(cur.data)
+          && !cur.tasks && !cur.weeks && !cur.plan && !cur.testSeries) {
+        cur = cur.data;
+        continue;
+      }
+      return cur;
+    }
+    return cur;
+  }
+
   function getCachedData() {
     var c = readStorage(CACHE_STORAGE_KEY);
     if (!c || typeof c !== 'object') return null;
     return {
-      todos: c.todos || null,
-      gym: c.gym || null,
+      todos: unwrapDataset(c.todos),
+      gym: unwrapDataset(c.gym),
       fetchedAt: Number(c.fetchedAt) || 0,
       todosUpdatedAt: c.todosUpdatedAt || '',
       gymUpdatedAt: c.gymUpdatedAt || ''
@@ -237,8 +251,8 @@
     }
 
     var nextCache = {
-      todos: todoRes.ok ? (todoRes.row ? (todoRes.row.data || null) : null) : prevCache.todos || null,
-      gym: gymRes.ok ? (gymRes.row ? (gymRes.row.data || null) : null) : prevCache.gym || null,
+      todos: todoRes.ok ? (todoRes.row ? unwrapDataset(todoRes.row.data) : null) : unwrapDataset(prevCache.todos),
+      gym: gymRes.ok ? (gymRes.row ? unwrapDataset(gymRes.row.data) : null) : unwrapDataset(prevCache.gym),
       fetchedAt: nowMs,
       todosUpdatedAt: todoRes.ok ? (todoRes.row && todoRes.row.updated_at ? todoRes.row.updated_at : '') : (prevCache.todosUpdatedAt || ''),
       gymUpdatedAt: gymRes.ok ? (gymRes.row && gymRes.row.updated_at ? gymRes.row.updated_at : '') : (prevCache.gymUpdatedAt || '')

@@ -1,6 +1,7 @@
 /* ==========================================================================
    FILE: demo.js
    Built-in sample data for ?demo mode (relative to current local date)
+   Covers all Phase 1 & Phase 2 features
    ========================================================================== */
 (function (global) {
   'use strict';
@@ -56,12 +57,13 @@
     });
 
     // Overdue tasks from past dates
-    pushTask(L.addDays(todayKey, -2), {
+    pushTask(L.addDays(todayKey, -3), {
       id: 'demo_od_1',
       title: 'Revise COA pipelining hazards',
       done: false,
       focused: false,
       priority: 'high',
+      time: '',
       repeat: { type: 'none', days: [] },
       completedDates: {},
       tags: ['gate'],
@@ -75,6 +77,7 @@
       done: false,
       focused: false,
       priority: 'medium',
+      time: '',
       repeat: { type: 'none', days: [] },
       completedDates: {},
       tags: ['backend'],
@@ -83,14 +86,50 @@
       planId: 'plan_sde'
     });
 
-    // Today's tasks (7 total including repeating task above: 4 done, 3 open & focused)
+    // Revision tasks ("Revise mistakes: ..." with tag "tests")
+    pushTask(todayKey, {
+      id: 'demo_rev_1',
+      title: 'Revise mistakes: DBMS - DBMS & SQL Mock #2',
+      done: false,
+      focused: false,
+      priority: 'medium',
+      time: '',
+      repeat: { type: 'none', days: [] },
+      completedDates: {},
+      tags: ['tests'],
+      notes: 'Created from Test Series',
+      subtasks: [],
+      planId: ''
+    });
+    pushTask(L.addDays(todayKey, 2), {
+      id: 'demo_rev_2',
+      title: 'Revise mistakes: OS - OS Full Subject Test',
+      done: false,
+      focused: false,
+      priority: 'medium',
+      time: '',
+      repeat: { type: 'none', days: [] },
+      completedDates: {},
+      tags: ['tests'],
+      notes: 'Created from Test Series',
+      subtasks: [],
+      planId: ''
+    });
+
+    // Today's tasks (with timed tasks covering past & upcoming hours for Timeline)
+    var curHour = ref.getHours();
+    var pastTime1 = L.pad2(Math.max(6, curHour - 2)) + ':30';
+    var nextHour = Math.min(23, curHour + 1);
+    var nextTime = L.pad2(nextHour) + ':00';
+    var laterTime = L.pad2(Math.min(23, nextHour + 2)) + ':30';
+
     pushTask(todayKey, {
       id: 'demo_t_1',
       title: 'Revise Trie & Segment Tree',
       done: false,
       focused: true,
       priority: 'high',
-      time: '10:00',
+      time: nextTime,
       repeat: { type: 'none', days: [] },
       completedDates: {},
       tags: ['dsa'],
@@ -104,7 +143,7 @@
       done: false,
       focused: true,
       priority: 'high',
-      time: '14:00',
+      time: laterTime,
       repeat: { type: 'none', days: [] },
       completedDates: {},
       tags: [],
@@ -118,7 +157,7 @@
       done: false,
       focused: true,
       priority: 'medium',
-      time: '18:00',
+      time: '',
       repeat: { type: 'none', days: [] },
       completedDates: {},
       tags: [],
@@ -132,7 +171,7 @@
       done: true,
       focused: false,
       priority: 'medium',
-      time: '08:00',
+      time: pastTime1,
       repeat: { type: 'none', days: [] },
       completedDates: {},
       tags: [],
@@ -146,7 +185,7 @@
       done: true,
       focused: false,
       priority: 'high',
-      time: '11:30',
+      time: '07:45',
       repeat: { type: 'none', days: [] },
       completedDates: {},
       tags: [],
@@ -160,7 +199,7 @@
       done: true,
       focused: false,
       priority: 'low',
-      time: '16:00',
+      time: '',
       repeat: { type: 'none', days: [] },
       completedDates: {},
       tags: [],
@@ -169,7 +208,39 @@
       planId: 'plan_gate'
     });
 
-    // Historical tasks across current month (before today) & previous month for heatmap
+    // Future linked task for Planner progress (<100%)
+    var tmrKey = L.addDays(todayKey, 1);
+    var in3Days = L.addDays(todayKey, 3);
+    pushTask(tmrKey, {
+      id: 'demo_plan_t1',
+      title: 'Compiler LR(1) & SLR parsing table',
+      done: false,
+      focused: false,
+      priority: 'medium',
+      time: '10:00',
+      repeat: { type: 'none', days: [] },
+      completedDates: {},
+      tags: ['gate'],
+      notes: 'Plan: GATE 2027 Core',
+      subtasks: [],
+      planId: 'plan_gate'
+    });
+    pushTask(in3Days, {
+      id: 'demo_plan_t2',
+      title: 'Write integration tests for auth API',
+      done: false,
+      focused: false,
+      priority: 'medium',
+      time: '15:00',
+      repeat: { type: 'none', days: [] },
+      completedDates: {},
+      tags: ['backend'],
+      notes: 'Plan: SDE & Backend Prep',
+      subtasks: [],
+      planId: 'plan_sde'
+    });
+
+    // Historical tasks across current & previous month
     var gateTitles = [
       'TOC DFA & pumping lemma drill',
       'Compiler LR(1) parsing review',
@@ -189,7 +260,7 @@
     function seedMonthTasks(y, m, maxDay) {
       for (var d = 1; d <= maxDay; d++) {
         var dk = keyInMonth(y, m, d);
-        if (dk === todayKey) continue;
+        if (dk === todayKey || dk === L.addDays(todayKey, -1) || dk === L.addDays(todayKey, -3)) continue;
         var gCount = (d * 3 + m) % 6;
         for (var g = 0; g < gCount; g++) {
           pushTask(dk, {
@@ -229,47 +300,178 @@
     seedMonthTasks(year, monthIdx, todayDay);
 
     var plans = [
-      { id: 'plan_gate', title: 'GATE 2027 Core', description: 'Core CS subjects & mock revision' },
-      { id: 'plan_sde', title: 'SDE & Backend Prep', description: 'DSA + backend engineering' }
+      {
+        id: 'plan_gate',
+        title: 'GATE 2027 Core',
+        description: 'Core CS subjects & mock revision',
+        steps: [
+          {
+            id: 'pg_s1',
+            title: 'DBMS & CN Core',
+            fromDate: todayKey,
+            toDate: todayKey,
+            linkedEntries: [
+              { taskId: 'demo_t_4', date: todayKey },
+              { taskId: 'demo_t_6', date: todayKey },
+              { taskId: 'demo_t_2', date: todayKey }
+            ]
+          },
+          {
+            id: 'pg_s2',
+            title: 'Compiler Design',
+            fromDate: tmrKey,
+            toDate: tmrKey,
+            linkedEntries: [{ taskId: 'demo_plan_t1', date: tmrKey }]
+          }
+        ]
+      },
+      {
+        id: 'plan_sde',
+        title: 'SDE & Backend Prep',
+        description: 'DSA + backend engineering',
+        steps: [
+          {
+            id: 'ps_s1',
+            title: 'Trees & SQL Lab',
+            fromDate: todayKey,
+            toDate: in3Days,
+            linkedEntries: [
+              { taskId: 'demo_t_1', date: todayKey },
+              { taskId: 'demo_t_3', date: todayKey },
+              { taskId: 'demo_plan_t2', date: in3Days }
+            ]
+          }
+        ]
+      }
     ];
 
-    // GATE Tests across previous month and current month
-    var testDaysCur = [
-      { day: Math.max(1, Math.min(todayDay, 4)), name: 'OS Full Subject Test', status: 'analysed' },
-      { day: Math.max(1, Math.min(todayDay, 7)), name: 'DBMS & SQL Mock #2', status: 'analysed' },
-      { day: Math.max(1, Math.min(todayDay, 7)), name: 'CN Topic Quiz', status: 'attempted' },
-      { day: Math.max(1, Math.min(todayDay, 11)), name: 'GATE Mock Test #4', status: 'attempted' },
-      { day: Math.max(1, todayDay), name: 'Algorithms Sectional #3', status: 'analysed' }
-    ];
-    if (todayDay < 25) {
-      testDaysCur.push({ day: Math.min(28, todayDay + 3), name: 'Full Length Mock #5', status: 'upcoming' });
-    }
-
+    // Test series with scores, mistakes, syllabus items, and upcoming dates
     var testSeries = [
       {
         id: 'ts_demo',
         name: 'GATE CS Test Series',
         subjects: [
           {
-            id: 'sub_core',
-            name: 'Core CS',
+            id: 'sub_os',
+            name: 'Operating Systems',
+            syllabus: [
+              { id: 'sy_os1', title: 'Process & Threads', done: true },
+              { id: 'sy_os2', title: 'CPU Scheduling', done: true },
+              { id: 'sy_os3', title: 'Synchronization & Deadlocks', done: true },
+              { id: 'sy_os4', title: 'Virtual Memory & Paging', done: false },
+              { id: 'sy_os5', title: 'File Systems & Disk', done: false }
+            ],
             tests: [
-              { id: 't_p1', name: 'TOC Subject Test #1', date: keyInMonth(prevYear, prevMonthIdx, 3), status: 'analysed' },
-              { id: 't_p2', name: 'COA Subject Test #1', date: keyInMonth(prevYear, prevMonthIdx, 10), status: 'analysed' },
-              { id: 't_p3', name: 'Digital Logic Test', date: keyInMonth(prevYear, prevMonthIdx, 18), status: 'attempted' },
-              { id: 't_p4', name: 'Full Mock #3', date: keyInMonth(prevYear, prevMonthIdx, 25), status: 'analysed' }
-            ].concat(testDaysCur.map(function (item, idx) {
-              return {
-                id: 't_c_' + idx,
-                name: item.name,
-                date: keyInMonth(year, monthIdx, item.day),
-                status: item.status
-              };
-            }))
+              {
+                id: 't_os1',
+                name: 'OS Full Subject Test',
+                date: L.addDays(todayKey, -10),
+                status: 'analysed',
+                obtained: 19,
+                total: 25,
+                mistakes: [
+                  { id: 'm1', reason: 'concept' },
+                  { id: 'm2', reason: 'silly' },
+                  { id: 'm3', reason: 'time' }
+                ]
+              }
+            ]
+          },
+          {
+            id: 'sub_dbms',
+            name: 'DBMS',
+            syllabus: [
+              { id: 'sy_db1', title: 'ER & Relational Model', done: true },
+              { id: 'sy_db2', title: 'SQL & Relational Algebra', done: true },
+              { id: 'sy_db3', title: 'Normalization (BCNF/3NF)', done: true },
+              { id: 'sy_db4', title: 'Transactions & Concurrency', done: true },
+              { id: 'sy_db5', title: 'B+ Trees & Indexing', done: false }
+            ],
+            tests: [
+              {
+                id: 't_db1',
+                name: 'DBMS & SQL Mock #2',
+                date: L.addDays(todayKey, -6),
+                status: 'analysed',
+                obtained: 20.5,
+                total: 25,
+                mistakes: [
+                  { id: 'm4', reason: 'concept' },
+                  { id: 'm5', reason: 'silly' }
+                ]
+              }
+            ]
+          },
+          {
+            id: 'sub_cn',
+            name: 'Computer Networks',
+            syllabus: [
+              { id: 'sy_cn1', title: 'IPv4 Subnetting & CIDR', done: true },
+              { id: 'sy_cn2', title: 'TCP Flow & Congestion', done: false },
+              { id: 'sy_cn3', title: 'Routing Protocols', done: false },
+              { id: 'sy_cn4', title: 'Application Layer DNS/HTTP', done: false }
+            ],
+            tests: [
+              {
+                id: 't_cn1',
+                name: 'CN Topic Quiz',
+                date: L.addDays(todayKey, -3),
+                status: 'attempted',
+                obtained: 14,
+                total: 20,
+                mistakes: [
+                  { id: 'm6', reason: 'concept' },
+                  { id: 'm7', reason: 'concept' },
+                  { id: 'm8', reason: 'other' }
+                ]
+              },
+              {
+                id: 't_cn2',
+                name: 'Full Length Mock #5',
+                date: L.addDays(todayKey, 4),
+                status: 'upcoming',
+                obtained: null,
+                total: 100,
+                mistakes: []
+              }
+            ]
+          },
+          {
+            id: 'sub_algo',
+            name: 'Algorithms',
+            syllabus: [
+              { id: 'sy_al1', title: 'Asymptotic & Recurrences', done: true },
+              { id: 'sy_al2', title: 'Divide & Conquer + Greedy', done: true },
+              { id: 'sy_al3', title: 'Dynamic Programming', done: false },
+              { id: 'sy_al4', title: 'Graph Shortest Paths', done: false }
+            ],
+            tests: [
+              {
+                id: 't_al0',
+                name: 'TOC Subject Test #1',
+                date: L.addDays(todayKey, -24),
+                status: 'analysed',
+                obtained: 16,
+                total: 25,
+                mistakes: [{ id: 'm9', reason: 'time' }]
+              },
+              {
+                id: 't_al1',
+                name: 'Algorithms Sectional #3',
+                date: L.addDays(todayKey, -1),
+                status: 'analysed',
+                obtained: 22,
+                total: 25,
+                mistakes: [{ id: 'm10', reason: 'silly' }]
+              }
+            ]
           }
         ]
       }
     ];
+
+    var dailyNotes = {};
+    dailyNotes[todayKey] = 'Focus on virtual memory page replacement numericals and review SQL query plans before evening.';
 
     var todoData = {
       version: 12,
@@ -280,29 +482,29 @@
         weekStart: 1,
         sortBy: 'time',
         clock24h: false,
-        dailyNotes: {}
+        dailyNotes: dailyNotes
       }
     };
 
-    // Gym Data: sessions up to today (current week & past weeks)
+    // Gym Data: 3 consecutive days ending yesterday (today has NO gym session -> triggers Rest-day nudge!)
     var weeks = {};
-    function addGymSession(dateKey, workoutId, workoutName, prExerciseId, prWeight, prReps) {
+    function addGymSession(dateKey, workoutId, workoutName, prExerciseId, prWeight, prReps, baseWeight) {
       var dt = L.fromDateKey(dateKey);
       var wk = L.getISOWeekInfo(dt).key;
       if (!weeks[wk]) weeks[wk] = { sessions: [] };
       var ts = dt.getTime();
+      var exId = prExerciseId || 'lat_pulldown';
+      var w = prWeight || baseWeight || 55;
+      var r = prReps || 10;
       var sets = {};
-      if (prExerciseId) {
-        sets[prExerciseId] = [
-          { reps: prReps, weight: prWeight - 2.5, done: true, pr: false },
-          { reps: prReps, weight: prWeight, done: true, pr: true }
-        ];
-      } else {
-        sets.lat_pulldown = [
-          { reps: 10, weight: 55, done: true, pr: false },
-          { reps: 9, weight: 55, done: true, pr: false }
-        ];
-      }
+      sets[exId] = [
+        { reps: r, weight: Math.max(5, w - 2.5), done: true, pr: false },
+        { reps: r, weight: w, done: true, pr: Boolean(prExerciseId) }
+      ];
+      sets.shoulder_press = [
+        { reps: 10, weight: 32.5, done: true, pr: false },
+        { reps: 9, weight: 32.5, done: true, pr: false }
+      ];
       weeks[wk].sessions.push({
         id: 's_' + ts,
         workout: workoutId,
@@ -310,55 +512,36 @@
         startedAt: ts,
         activeSeconds: 2280,
         finished: true,
+        skipped: [],
         sets: sets,
         planSnapshot: {
           workoutName: workoutName,
-          items: prExerciseId
-            ? [{ exId: prExerciseId, sets: 2, min: 6, max: 10 }]
-            : [{ exId: 'lat_pulldown', sets: 2, min: 6, max: 10 }],
+          items: [
+            { exId: exId, sets: 2, min: 6, max: 10 },
+            { exId: 'shoulder_press', sets: 2, min: 8, max: 10 }
+          ],
           exercises: {}
         }
       });
     }
 
-    // Current ISO week sessions on days <= today
-    var dayOfWeekMon0 = (ref.getDay() + 6) % 7; // 0 = Mon .. 6 = Sun
-    var mondayKey = L.addDays(todayKey, -dayOfWeekMon0);
-    var gymOffsetsThisWeek = [0, 2, 4].filter(function (off) { return off <= dayOfWeekMon0; });
-    if (gymOffsetsThisWeek.length === 0) gymOffsetsThisWeek = [0];
+    // 3 consecutive finished gym days ending yesterday (-3, -2, -1), none today
+    addGymSession(L.addDays(todayKey, -3), 1, 'Push', 'incline_db_press', 27.5, 8);
+    addGymSession(L.addDays(todayKey, -2), 2, 'Pull', 'chest_supported_row', 60, 10);
+    addGymSession(L.addDays(todayKey, -1), 3, 'Legs', 'leg_press', 150, 8);
 
+    // Additional finished gym sessions over past weeks (total >= 8 in last 84 days for Best-time insight + weekly streak)
+    var pastOffsets = [-6, -8, -10, -12, -14, -17, -19, -21, -24, -26, -28, -31];
     var cycle = [
-      { id: 1, name: 'Push', prEx: 'incline_db_press', w: 27.5, r: 8 },
-      { id: 2, name: 'Pull', prEx: null, w: 0, r: 0 },
-      { id: 3, name: 'Legs', prEx: 'leg_press', w: 145, r: 8 }
+      { id: 4, name: 'Upper' },
+      { id: 1, name: 'Push' },
+      { id: 2, name: 'Pull' },
+      { id: 3, name: 'Legs' }
     ];
-
-    for (var gi = 0; gi < gymOffsetsThisWeek.length; gi++) {
-      var sessDate = L.addDays(mondayKey, gymOffsetsThisWeek[gi]);
-      var spec = cycle[gi % cycle.length];
-      var isLatestPush = gi === gymOffsetsThisWeek.length - 1;
-      addGymSession(
-        sessDate,
-        spec.id,
-        spec.name,
-        isLatestPush ? 'machine_chest_press' : spec.prEx,
-        isLatestPush ? 82.5 : spec.w,
-        isLatestPush ? 5 : spec.r
-      );
-    }
-
-    // Earlier sessions in current month & previous month for heatmap
-    var earlierDays = [1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 24, 27];
-    for (var pgi = 0; pgi < earlierDays.length; pgi++) {
-      var pDay = earlierDays[pgi];
-      if (pDay <= prevDays) {
-        var pSpec = cycle[pgi % cycle.length];
-        addGymSession(keyInMonth(prevYear, prevMonthIdx, pDay), pSpec.id, pSpec.name, null, 0, 0);
-      }
-      if (pDay < todayDay - dayOfWeekMon0) {
-        var cSpec = cycle[(pgi + 1) % cycle.length];
-        addGymSession(keyInMonth(year, monthIdx, pDay), cSpec.id, cSpec.name, null, 0, 0);
-      }
+    for (var pi = 0; pi < pastOffsets.length; pi++) {
+      var dk = L.addDays(todayKey, pastOffsets[pi]);
+      var sp = cycle[pi % cycle.length];
+      addGymSession(dk, sp.id, sp.name, null, 0, 0, 50);
     }
 
     var gymData = {
@@ -368,7 +551,9 @@
         exercises: {
           machine_chest_press: { id: 'machine_chest_press', name: 'Machine Chest Press', unit: 'kg' },
           incline_db_press: { id: 'incline_db_press', name: 'Incline DB Press', unit: 'kg per hand' },
-          leg_press: { id: 'leg_press', name: 'Leg Press', unit: 'kg' }
+          chest_supported_row: { id: 'chest_supported_row', name: 'Chest-Supported Row', unit: 'kg' },
+          leg_press: { id: 'leg_press', name: 'Leg Press', unit: 'kg' },
+          shoulder_press: { id: 'shoulder_press', name: 'Shoulder Press', unit: 'kg' }
         },
         workouts: [
           { id: 1, name: 'Push', items: [] },
@@ -378,8 +563,9 @@
         ]
       },
       bodyweight: [
-        { date: L.addDays(todayKey, -7), weight: 72.8 },
-        { date: L.addDays(todayKey, -2), weight: 72.5 },
+        { date: L.addDays(todayKey, -35), weight: 73.6 },
+        { date: L.addDays(todayKey, -14), weight: 72.9 },
+        { date: L.addDays(todayKey, -3), weight: 72.5 },
         { date: todayKey, weight: 72.4 }
       ],
       tomorrowPlan: {

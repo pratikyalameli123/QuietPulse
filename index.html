@@ -4,7 +4,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#F8F9FF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#031427" media="(prefers-color-scheme: dark)">
   <title>QuietPulse — Personal Dashboard</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <script>
     (function () {
       try {
@@ -126,6 +131,19 @@
           <div class="skeleton-bar sk-w-full sk-h-12 sk-low"></div>
         </div>
       </section>
+
+      <section aria-label="Loading insights" class="sub-grid-2">
+        <div class="card skeleton-card" aria-busy="true">
+          <div class="skeleton-bar sk-w-24 sk-h-14"></div>
+          <div class="skeleton-bar sk-w-3-4 sk-h-20 sk-low"></div>
+          <div class="skeleton-bar sk-w-1-2 sk-h-12 sk-low"></div>
+        </div>
+        <div class="card skeleton-card" aria-busy="true">
+          <div class="skeleton-bar sk-w-24 sk-h-14"></div>
+          <div class="skeleton-bar sk-w-2-3 sk-h-20 sk-low"></div>
+          <div class="skeleton-bar sk-w-4-5 sk-h-12 sk-low"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -139,7 +157,22 @@
           <h1 id="greeting-title" class="headline-lg">Good evening</h1>
           <span id="demo-badge" class="chip-demo label-sm" hidden>Demo</span>
         </div>
-        <p id="greeting-date" class="body-sm text-muted tabular-nums"></p>
+        <div class="greeting-meta-row">
+          <p id="greeting-date" class="body-sm text-muted tabular-nums"></p>
+          <div class="gate-chip-wrap">
+            <button id="gate-countdown-btn" type="button" class="chip-gate label-sm tabular-nums" aria-label="Set GATE exam date" hidden>Set GATE date</button>
+            <div id="gate-date-popover" class="card gate-popover" hidden>
+              <label class="field-inline">
+                <span class="label-sm text-muted">Exam date</span>
+                <input id="gate-date-input" type="date" aria-label="GATE exam date">
+              </label>
+              <div class="gate-popover-actions">
+                <button id="gate-date-save" type="button" class="btn-sm-primary label-sm">Save</button>
+                <button id="gate-date-clear" type="button" class="btn-sm-ghost label-sm">Clear</button>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="header-actions">
@@ -167,6 +200,12 @@
     </header>
 
     <div id="status-notice" class="notice-banner body-sm" role="status" hidden></div>
+
+    <!-- Rest-day nudge -->
+    <div id="rest-nudge" class="nudge-bar" role="status" hidden>
+      <span id="rest-nudge-text" class="body-sm"></span>
+      <button id="rest-nudge-dismiss" type="button" class="nudge-dismiss label-sm" aria-label="Dismiss rest-day suggestion">Dismiss</button>
+    </div>
 
     <!-- Empty state (when both tables return missing/empty data) -->
     <section id="empty-state" class="card empty-card" aria-label="Empty state" hidden>
@@ -203,6 +242,15 @@
     </section>
 
     <main id="dashboard-content" class="page-main">
+      <!-- Weekly Review (Sundays only, or ?review) -->
+      <section id="weekly-review-section" class="card section-card" aria-label="Weekly review" hidden>
+        <div class="section-card-head">
+          <h2 class="headline-sm">Weekly review</h2>
+          <span class="label-md text-muted">This week vs last week</span>
+        </div>
+        <div id="weekly-review-grid" class="review-grid"></div>
+      </section>
+
       <!-- Summary Cards -->
       <section aria-label="Daily summary" class="summary-grid">
 
@@ -276,6 +324,41 @@
 
       </section>
 
+      <!-- Today Section -->
+      <section id="today-section" class="sub-section" aria-label="Today details" hidden>
+        <h2 class="section-heading label-md text-muted">Today</h2>
+        <div class="sub-grid-2">
+          <!-- Today's timeline -->
+          <article id="card-timeline" class="card info-card" hidden>
+            <h3 class="label-md text-muted">Timeline</h3>
+            <ul id="timeline-list" class="timeline-list"></ul>
+          </article>
+
+          <!-- Today's note -->
+          <article id="card-today-note" class="card info-card" hidden>
+            <h3 class="label-md text-muted">Daily note</h3>
+            <p id="today-note-text" class="body-md"></p>
+          </article>
+
+          <!-- Overdue expandable list -->
+          <article id="card-overdue-list" class="card info-card" hidden>
+            <button id="overdue-toggle-btn" type="button" class="overdue-toggle-row" aria-expanded="false">
+              <span id="overdue-toggle-label" class="label-md overdue-label tabular-nums"></span>
+              <svg class="icon-16 overdue-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+            <ul id="overdue-items-list" class="overdue-items-list" hidden></ul>
+          </article>
+
+          <!-- Revision due -->
+          <article id="card-revision" class="card info-card" hidden>
+            <h3 class="label-md text-muted">Revision due</h3>
+            <div id="revision-body" class="revision-body"></div>
+          </article>
+        </div>
+      </section>
+
       <!-- Monthly Activity Heatmap -->
       <section aria-label="Monthly activity" class="card heatmap-card">
         <div class="heatmap-header">
@@ -284,24 +367,43 @@
             <span id="heatmap-month-label" class="body-sm text-muted tabular-nums"></span>
           </div>
 
-          <div class="heatmap-nav">
-            <button id="prev-month-btn" type="button" class="btn-icon btn-icon-sm" aria-label="Previous month">
+          <div class="heatmap-controls">
+            <div class="segmented-control" role="tablist" aria-label="Activity view">
+              <button id="view-month-btn" type="button" role="tab" aria-selected="true" class="seg-btn is-active">Month</button>
+              <button id="view-year-btn" type="button" role="tab" aria-selected="false" class="seg-btn">Year</button>
+            </div>
+
+            <button id="save-heatmap-btn" type="button" class="btn-icon btn-icon-sm" aria-label="Save activity heatmap as PNG" title="Save image">
               <svg class="icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="15 18 9 12 15 6" />
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
             </button>
-            <button id="next-month-btn" type="button" class="btn-icon btn-icon-sm" aria-label="Next month">
-              <svg class="icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <polyline points="9 18 15 12 9 6" />
-              </svg>
-            </button>
+
+            <div class="heatmap-nav">
+              <button id="prev-month-btn" type="button" class="btn-icon btn-icon-sm" aria-label="Previous month">
+                <svg class="icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="15 18 9 12 15 6" />
+                </svg>
+              </button>
+              <button id="next-month-btn" type="button" class="btn-icon btn-icon-sm" aria-label="Next month">
+                <svg class="icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+            </div>
           </div>
         </div>
+
+        <div id="year-category-tabs" class="year-tabs" role="tablist" aria-label="Activity category" hidden></div>
 
         <div id="heatmap-wrapper" class="heatmap-wrapper">
           <div id="heatmap-container" class="heatmap-container"></div>
           <div id="heatmap-popover" class="heatmap-popover label-md tabular-nums" role="status" aria-hidden="true"></div>
         </div>
+
+        <p id="heatmap-summary-line" class="body-sm text-muted tabular-nums" hidden></p>
 
         <div class="heatmap-footer">
           <div id="heatmap-tooltip" class="heatmap-tooltip">
@@ -317,6 +419,75 @@
             <span class="legend-cell hm-l4"></span>
             <span class="label-md text-muted">More</span>
           </div>
+        </div>
+      </section>
+
+      <!-- This Week Section -->
+      <section id="week-section" class="sub-section" aria-label="This week" hidden>
+        <h2 class="section-heading label-md text-muted">This week</h2>
+        <div class="sub-grid-3">
+          <!-- Weekly Goal Rings -->
+          <article id="card-goal-rings" class="card info-card" hidden>
+            <h3 class="label-md text-muted">Weekly goals</h3>
+            <div id="goal-rings-wrap" class="rings-row"></div>
+          </article>
+
+          <!-- Gym Volume & Bodyweight Trend -->
+          <article id="card-week-trends" class="card info-card" hidden>
+            <h3 class="label-md text-muted">Gym &amp; bodyweight</h3>
+            <dl id="week-trends-list" class="meta-dl"></dl>
+          </article>
+
+          <!-- Best-time Insight -->
+          <article id="card-insights" class="card info-card" hidden>
+            <h3 class="label-md text-muted">84-day patterns</h3>
+            <dl id="insights-list" class="meta-dl"></dl>
+          </article>
+        </div>
+      </section>
+
+      <!-- GATE Prep Section -->
+      <section id="gate-section" class="sub-section" aria-label="GATE preparation" hidden>
+        <h2 class="section-heading label-md text-muted">GATE prep</h2>
+        <div class="sub-grid-2">
+          <!-- Syllabus Coverage -->
+          <article id="card-syllabus" class="card info-card" hidden>
+            <h3 class="label-md text-muted">Syllabus coverage</h3>
+            <div id="syllabus-content" class="syllabus-layout"></div>
+          </article>
+
+          <!-- Next Test -->
+          <article id="card-next-test" class="card info-card">
+            <h3 class="label-md text-muted">Next test</h3>
+            <p id="next-test-text" class="body-md"></p>
+          </article>
+
+          <!-- Score Trend -->
+          <article id="card-score-trend" class="card info-card" hidden>
+            <h3 class="label-md text-muted">Score trend</h3>
+            <div id="score-trend-content" class="score-trend-content"></div>
+          </article>
+
+          <!-- Mistake Summary -->
+          <article id="card-mistakes" class="card info-card" hidden>
+            <h3 class="label-md text-muted">Mistake summary</h3>
+            <div id="mistakes-content" class="mistakes-content"></div>
+          </article>
+        </div>
+      </section>
+
+      <!-- Planner Progress & Recent PRs -->
+      <section id="planner-prs-section" class="sub-section" aria-label="Planner and personal records" hidden>
+        <div class="sub-grid-2">
+          <article id="card-planner" class="card info-card" hidden>
+            <h3 class="label-md text-muted">Planner progress</h3>
+            <ul id="planner-list" class="planner-list"></ul>
+          </article>
+
+          <article id="card-recent-prs" class="card info-card" hidden>
+            <h3 class="label-md text-muted">Recent PRs</h3>
+            <ul id="recent-prs-list" class="prs-list"></ul>
+          </article>
         </div>
       </section>
 
