@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>QuietPulse — Personal Dashboard</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('dashboard.theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (saved === 'dark' || (saved !== 'light' && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- ====================================================================
+       1. SIGN-IN VIEW
+       ==================================================================== -->
+  <div id="view-signin" class="auth-shell" hidden>
+    <header class="auth-topbar">
+      <button id="auth-theme-toggle" type="button" class="btn-icon" aria-label="Toggle theme" title="Toggle theme">
+        <span class="theme-icon-slot" aria-hidden="true"></span>
+      </button>
+    </header>
+
+    <main class="auth-main">
+      <article class="card auth-card">
+        <header class="auth-header">
+          <h1 class="headline-lg">Sign in</h1>
+          <p class="body-sm text-muted">Same account as your to-do app</p>
+        </header>
+
+        <form id="signin-form" class="auth-form" novalidate>
+          <label class="field">
+            <span class="label-md">Email</span>
+            <input id="signin-email" type="email" placeholder="you@example.com" inputmode="email" autocomplete="email" required>
+          </label>
+
+          <label class="field">
+            <span class="label-md">Password</span>
+            <input id="signin-password" type="password" placeholder="••••••••••••" autocomplete="current-password" required>
+          </label>
+
+          <p id="signin-error" class="form-error body-sm" role="alert" hidden></p>
+
+          <button id="signin-submit" type="submit" class="btn-primary">
+            <span class="label-lg">Sign in</span>
+          </button>
+        </form>
+      </article>
+    </main>
+  </div>
+
+  <!-- ====================================================================
+       2. LOADING SKELETON VIEW
+       ==================================================================== -->
+  <div id="view-loading" class="page-shell" hidden>
+    <header class="page-header">
+      <div class="greeting-block">
+        <h1 id="loading-greeting" class="headline-lg">Good evening</h1>
+        <p id="loading-date" class="body-sm text-muted tabular-nums"></p>
+      </div>
+      <div class="header-actions">
+        <span class="chip-status">
+          <svg class="icon-14 icon-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+            <polyline points="21 3 21 9 15 9" />
+          </svg>
+          <span class="label-md">Syncing...</span>
+        </span>
+      </div>
+    </header>
+
+    <main class="page-main">
+      <section aria-label="Loading summary" class="summary-grid">
+        <div class="card skeleton-card" aria-busy="true" aria-label="Loading Today's tasks">
+          <div class="skeleton-bar sk-w-20 sk-h-14"></div>
+          <div class="skeleton-bar sk-w-14 sk-h-28"></div>
+          <div class="skeleton-stack">
+            <div class="skeleton-bar sk-w-full sk-h-12 sk-low"></div>
+            <div class="skeleton-bar sk-w-4-5 sk-h-12 sk-low"></div>
+          </div>
+        </div>
+        <div class="card skeleton-card" aria-busy="true" aria-label="Loading Top 3 focus">
+          <div class="skeleton-bar sk-w-20 sk-h-14"></div>
+          <div class="skeleton-stack sk-gap-sm">
+            <div class="skeleton-bar sk-w-full sk-h-14 sk-low"></div>
+            <div class="skeleton-bar sk-w-5-6 sk-h-14 sk-low"></div>
+            <div class="skeleton-bar sk-w-3-4 sk-h-14 sk-low"></div>
+          </div>
+        </div>
+        <div class="card skeleton-card" aria-busy="true" aria-label="Loading Gym this week">
+          <div class="skeleton-bar sk-w-20 sk-h-14"></div>
+          <div class="skeleton-bar sk-w-24 sk-h-28"></div>
+          <div class="skeleton-stack">
+            <div class="skeleton-bar sk-w-full sk-h-12 sk-low"></div>
+            <div class="skeleton-bar sk-w-2-3 sk-h-12 sk-low"></div>
+          </div>
+        </div>
+        <div class="card skeleton-card" aria-busy="true" aria-label="Loading Tomorrow's plan">
+          <div class="skeleton-bar sk-w-24 sk-h-14"></div>
+          <div class="skeleton-stack">
+            <div class="skeleton-bar sk-w-full sk-h-14 sk-low"></div>
+            <div class="skeleton-bar sk-w-5-6 sk-h-14 sk-low"></div>
+          </div>
+          <div class="skeleton-bar sk-w-16 sk-h-16"></div>
+        </div>
+      </section>
+
+      <section class="card skeleton-card" aria-busy="true" aria-label="Loading Activity heatmap">
+        <div class="skeleton-row-between">
+          <div class="skeleton-bar sk-w-32 sk-h-20"></div>
+          <div class="skeleton-bar sk-w-16 sk-h-24 sk-low"></div>
+        </div>
+        <div class="skeleton-stack sk-gap-sm">
+          <div class="skeleton-bar sk-w-full sk-h-12 sk-low"></div>
+          <div class="skeleton-bar sk-w-full sk-h-12 sk-low"></div>
+          <div class="skeleton-bar sk-w-full sk-h-12 sk-low"></div>
+          <div class="skeleton-bar sk-w-full sk-h-12 sk-low"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ====================================================================
+       3. MAIN DASHBOARD VIEW
+       ==================================================================== -->
+  <div id="view-dashboard" class="page-shell" hidden>
+    <header class="page-header">
+      <div class="greeting-block">
+        <div class="greeting-title-row">
+          <h1 id="greeting-title" class="headline-lg">Good evening</h1>
+          <span id="demo-badge" class="chip-demo label-sm" hidden>Demo</span>
+        </div>
+        <p id="greeting-date" class="body-sm text-muted tabular-nums"></p>
+      </div>
+
+      <div class="header-actions">
+        <button id="sync-btn" type="button" class="chip-action" aria-label="Refresh synced data">
+          <svg id="sync-icon" class="icon-14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10" />
+            <polyline points="1 20 1 14 7 14" />
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
+          </svg>
+          <span id="sync-label" class="label-md tabular-nums">Last updated</span>
+        </button>
+
+        <button id="theme-toggle" type="button" class="btn-icon" aria-label="Toggle theme" title="Toggle theme">
+          <span class="theme-icon-slot" aria-hidden="true"></span>
+        </button>
+
+        <button id="signout-btn" type="button" class="btn-icon" aria-label="Sign out" title="Sign out" hidden>
+          <svg class="icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+            <polyline points="16 17 21 12 16 7" />
+            <line x1="21" y1="12" x2="9" y2="12" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div id="status-notice" class="notice-banner body-sm" role="status" hidden></div>
+
+    <!-- Empty state (when both tables return missing/empty data) -->
+    <section id="empty-state" class="card empty-card" aria-label="Empty state" hidden>
+      <span class="empty-icon-wrap" aria-hidden="true">
+        <svg class="icon-20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
+          <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+        </svg>
+      </span>
+      <div class="empty-copy">
+        <h2 class="headline-sm">Nothing logged yet</h2>
+        <p class="body-sm text-muted">Your tasks, focus items, and gym sessions will show up here as soon as they sync.</p>
+      </div>
+      <div class="empty-actions">
+        <a id="empty-todo-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-link btn-link-compact">
+          <svg class="icon-16 icon-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+          <span class="label-md">Open To-Do</span>
+        </a>
+        <a id="empty-gym-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-link btn-link-compact">
+          <svg class="icon-16 icon-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6.5 6.5h11" />
+            <path d="M6.5 17.5h11" />
+            <path d="M4 9v6" />
+            <path d="M20 9v6" />
+            <path d="M6.5 4v16" />
+            <path d="M17.5 4v16" />
+          </svg>
+          <span class="label-md">Open Gym</span>
+        </a>
+      </div>
+    </section>
+
+    <main id="dashboard-content" class="page-main">
+      <!-- Summary Cards -->
+      <section aria-label="Daily summary" class="summary-grid">
+
+        <!-- Card 1: Today's Tasks -->
+        <article class="card summary-card">
+          <div class="summary-top">
+            <header class="card-header-row">
+              <h2 class="label-md text-muted">Today's tasks</h2>
+              <span id="overdue-chip" class="chip-overdue label-md tabular-nums" hidden></span>
+            </header>
+
+            <p id="today-ratio" class="display-metric tabular-nums">0 / 0</p>
+
+            <div id="today-progress-track" class="progress-track" role="progressbar" aria-valuenow="0" aria-valuemin="0" aria-valuemax="0" aria-label="Today's tasks completion">
+              <div id="today-progress-fill" class="progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <ul id="today-titles" class="task-preview-list"></ul>
+        </article>
+
+        <!-- Card 2: Top 3 Focus -->
+        <article class="card summary-card summary-card-start">
+          <header>
+            <h2 class="label-md text-muted">Top 3 focus</h2>
+          </header>
+
+          <ul id="focus-list" class="focus-list"></ul>
+        </article>
+
+        <!-- Card 3: Gym This Week -->
+        <article class="card summary-card">
+          <div class="summary-top-tight">
+            <header>
+              <h2 class="label-md text-muted">Gym this week</h2>
+            </header>
+            <p id="gym-week-count" class="display-metric tabular-nums">0 workouts</p>
+          </div>
+
+          <dl class="gym-meta-list">
+            <div class="gym-meta-item">
+              <dt class="label-md text-muted">Last</dt>
+              <dd id="gym-last" class="body-sm tabular-nums">—</dd>
+            </div>
+            <div class="gym-meta-item">
+              <dt class="label-md text-muted">Next</dt>
+              <dd id="gym-next" class="body-sm">—</dd>
+            </div>
+            <div class="gym-meta-item">
+              <dt class="label-md text-muted">Latest PR</dt>
+              <dd id="gym-pr" class="body-sm text-primary tabular-nums">—</dd>
+            </div>
+          </dl>
+        </article>
+
+        <!-- Card 4: Tomorrow's Plan -->
+        <article class="card summary-card">
+          <div class="summary-top">
+            <header class="card-header-row">
+              <h2 class="label-md text-muted">Tomorrow's plan</h2>
+              <span id="tomorrow-workout-chip" class="chip-subtle label-sm" hidden></span>
+            </header>
+            <p id="tomorrow-text" class="body-md tomorrow-copy"></p>
+          </div>
+
+          <div class="card-footer-row">
+            <span class="label-md text-muted">Bodyweight</span>
+            <span id="bodyweight-value" class="headline-sm tabular-nums">—</span>
+          </div>
+        </article>
+
+      </section>
+
+      <!-- Monthly Activity Heatmap -->
+      <section aria-label="Monthly activity" class="card heatmap-card">
+        <div class="heatmap-header">
+          <div class="heatmap-title-group">
+            <h2 class="headline-md">Activity</h2>
+            <span id="heatmap-month-label" class="body-sm text-muted tabular-nums"></span>
+          </div>
+
+          <div class="heatmap-nav">
+            <button id="prev-month-btn" type="button" class="btn-icon btn-icon-sm" aria-label="Previous month">
+              <svg class="icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+            <button id="next-month-btn" type="button" class="btn-icon btn-icon-sm" aria-label="Next month">
+              <svg class="icon-16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="heatmap-wrapper" class="heatmap-wrapper">
+          <div id="heatmap-container" class="heatmap-container"></div>
+          <div id="heatmap-popover" class="heatmap-popover label-md tabular-nums" role="status" hidden></div>
+        </div>
+
+        <div class="heatmap-footer">
+          <div id="heatmap-tooltip" class="heatmap-tooltip">
+            <span class="label-md text-muted tabular-nums">Tap or hover a block for details</span>
+          </div>
+
+          <div class="heatmap-legend" aria-label="Activity intensity legend">
+            <span class="label-md text-muted">Less</span>
+            <span class="legend-cell hm-l0"></span>
+            <span class="legend-cell hm-l1"></span>
+            <span class="legend-cell hm-l2"></span>
+            <span class="legend-cell hm-l3"></span>
+            <span class="legend-cell hm-l4"></span>
+            <span class="label-md text-muted">More</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Links -->
+      <section aria-label="Quick links" class="quick-links">
+        <a id="open-todo-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-link">
+          <svg class="icon-18 icon-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+          </svg>
+          <span class="label-lg">Open To-Do</span>
+        </a>
+
+        <a id="open-gym-link" href="#" target="_blank" rel="noopener noreferrer" class="btn-link">
+          <svg class="icon-18 icon-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M6.5 6.5h11" />
+            <path d="M6.5 17.5h11" />
+            <path d="M4 9v6" />
+            <path d="M20 9v6" />
+            <path d="M6.5 4v16" />
+            <path d="M17.5 4v16" />
+          </svg>
+          <span class="label-lg">Open Gym</span>
+        </a>
+      </section>
+    </main>
+  </div>
+
+  <script src="logic.js"></script>
+  <script src="sync.js"></script>
+  <script src="demo.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
