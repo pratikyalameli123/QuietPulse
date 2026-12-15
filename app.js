@@ -2172,7 +2172,20 @@ var HEATMAP_CONFIG = {
       || location.hostname === 'localhost'
       || location.hostname === '127.0.0.1';
     if (!isSecureOrLocal) return;
-    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {});
+
+    var hadController = Boolean(navigator.serviceWorker.controller);
+    var reloading = false;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadController || reloading) return;
+      reloading = true;
+      window.location.reload();
+    });
+
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(function (reg) {
+        if (reg && typeof reg.update === 'function') reg.update();
+      })
+      .catch(function () {});
   }
 
   function init() {

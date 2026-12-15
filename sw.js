@@ -1,7 +1,7 @@
 /* ==========================================================================
    Service Worker — Daily Dashboard (App Shell Cache, Never Intercepts Supabase)
    ========================================================================== */
-const CACHE_NAME = 'daily-dashboard-v2';
+const CACHE_NAME = 'daily-dashboard-v3';
 
 const APP_SHELL = [
   './',
@@ -26,7 +26,13 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => Promise.all(
+        APP_SHELL.map((url) =>
+          fetch(new Request(url, { cache: 'reload' }))
+            .then((resp) => (resp && resp.ok ? cache.put(url, resp) : undefined))
+            .catch(() => undefined)
+        )
+      ))
       .then(() => self.skipWaiting())
   );
 });
@@ -49,17 +55,24 @@ self.addEventListener('fetch', (event) => {
   if (url.hostname === 'supabase.co' || url.hostname.endsWith('.supabase.co')) return;
   if (url.origin !== self.location.origin) return;
 
-  if (req.mode === 'navigate') {
+  const isCodeOrManifest = url.pathname.endsWith('/')
+    || url.pathname.endsWith('.html')
+    || url.pathname.endsWith('.js')
+    || url.pathname.endsWith('.css')
+    || url.pathname.endsWith('.webmanifest');
+
+  if (req.mode === 'navigate' || isCodeOrManifest) {
+    const cacheKey = req.mode === 'navigate' ? './index.html' : req;
     event.respondWith(
       fetch(req)
         .then((resp) => {
           if (resp && resp.ok) {
             const copy = resp.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy));
           }
           return resp;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() => caches.match(cacheKey))
     );
     return;
   }
