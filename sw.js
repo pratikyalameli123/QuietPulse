@@ -1,7 +1,7 @@
 /* ==========================================================================
    Service Worker — Daily Dashboard (App Shell Cache, Never Intercepts Supabase)
    ========================================================================== */
-const CACHE_NAME = 'daily-dashboard-v1';
+const CACHE_NAME = 'daily-dashboard-v2';
 
 const APP_SHELL = [
   './',

@@ -20,6 +20,12 @@ var HEATMAP_CONFIG = {
     ]
   },
   levels: {
+    dailyTasks: [
+      { min: 5, level: 4 },
+      { min: 3, level: 3 },
+      { min: 2, level: 2 },
+      { min: 1, level: 1 }
+    ],
     tasks: [
       { min: 7, level: 4 },
       { min: 5, level: 3 },
@@ -506,6 +512,7 @@ var HEATMAP_CONFIG = {
   var WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
   var YEAR_WEEKDAY_LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
   var CATEGORY_META = [
+    { id: 'daily-tasks', label: 'Daily Tasks' },
     { id: 'gym', label: 'Gym' },
     { id: 'gate-tasks', label: 'GATE Tasks' },
     { id: 'gate-tests', label: 'GATE Tests' },
@@ -1024,6 +1031,7 @@ var HEATMAP_CONFIG = {
     ];
 
     var dotColors = {
+      'daily-tasks': tok('--dot-daily-tasks', '#0055CE'),
       'gym': tok('--dot-gym', '#3E9E67'),
       'gate-tasks': tok('--dot-gate-tasks', '#2F6FED'),
       'gate-tests': tok('--dot-gate-tests', '#6D5BD0'),
@@ -1032,7 +1040,7 @@ var HEATMAP_CONFIG = {
 
     var width = 880;
     var pad = 28;
-    var rowHeights = [82, 68, 68, 68];
+    var rowHeights = data.rows.map(function (_r, idx) { return idx === 0 ? 82 : 68; });
     var innerHeight = rowHeights.reduce(function (a, b) { return a + b; }, 0);
     var headerH = 44;
     var footerH = summary ? 56 : 34;

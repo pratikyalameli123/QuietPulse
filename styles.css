@@ -83,6 +83,7 @@
   --heatmap-l3: #3E9E67;
   --heatmap-l4: #1F6B43;
 
+  --dot-daily-tasks: #0055CE;
   --dot-gym: #3E9E67;
   --dot-gate-tasks: #2F6FED;
   --dot-gate-tests: #6D5BD0;
@@ -153,6 +154,7 @@
   --heatmap-l3: #4CAF7A;
   --heatmap-l4: #7FD6A3;
 
+  --dot-daily-tasks: #60A5FA;
   --dot-gym: #7FD6A3;
   --dot-gate-tasks: #8BB0FF;
   --dot-gate-tests: #A89BFF;
@@ -1138,6 +1140,7 @@ a {
   transition: background-color var(--dur-theme) var(--ease-state);
 }
 
+.hm-dot-daily-tasks { background-color: var(--dot-daily-tasks); }
 .hm-dot-gym { background-color: var(--dot-gym); }
 .hm-dot-gate-tasks { background-color: var(--dot-gate-tasks); }
 .hm-dot-gate-tests { background-color: var(--dot-gate-tests); }

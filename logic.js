@@ -1348,6 +1348,7 @@
       shortMonth: MONTHS_SHORT[monthIdx],
       daysInMonth: daysInMonth,
       rows: [
+        buildRow('daily-tasks', 'Daily Tasks', 'task', 'tasks', idx.allCompletedTasksByDate, (config.levels && config.levels.dailyTasks) || config.levels.tasks),
         buildRow('gym', 'Gym', 'workout', 'workouts', idx.gymByDate, config.levels.gymAndTests),
         buildRow('gate-tasks', 'GATE Tasks', 'task', 'tasks', idx.gateByDate, config.levels.tasks),
         buildRow('gate-tests', 'GATE Tests', 'test', 'tests', idx.testByDate, config.levels.gymAndTests),
@@ -1361,11 +1362,15 @@
     var days = heatmapData.daysInMonth;
     var activeDays = 0;
     var weekdayTotals = [0, 0, 0, 0, 0, 0, 0]; // 0 = Mon .. 6 = Sun
+    var hasDailyTasksRow = heatmapData.rows.some(function (row) { return row.id === 'daily-tasks'; });
 
     for (var d = 0; d < days; d++) {
       var daySum = 0;
       var dateKey = heatmapData.rows[0].cells[d].dateKey;
       for (var r = 0; r < heatmapData.rows.length; r++) {
+        var rowId = heatmapData.rows[r].id;
+        // Daily Tasks already includes GATE and SDE & DSA tasks, so skip sub-task rows to avoid double-counting.
+        if (hasDailyTasksRow && (rowId === 'gate-tasks' || rowId === 'sde-dsa')) continue;
         daySum += heatmapData.rows[r].cells[d].count || 0;
       }
       if (daySum > 0) {
@@ -1465,12 +1470,14 @@
 
   function computeHeatmapStreaks(todoData, gymData, config, todayKey, now) {
     var idx = buildActivityIndex(todoData, gymData, config);
+    var dailyTasksStreak = computeDailyStreakAndBest(idx.allCompletedTasksByDate, todayKey);
     var gymStreak = computeFourWorkoutStreak(gymData, now);
     var gateStreak = computeDailyStreakAndBest(idx.gateByDate, todayKey);
     var testStreak = computeWeeklyTestStreak(todoData, todayKey);
     var sdeStreak = computeDailyStreakAndBest(idx.sdeByDate, todayKey);
 
     return {
+      'daily-tasks': { current: dailyTasksStreak.current, best: dailyTasksStreak.best, unit: 'day' },
       'gym': { current: gymStreak.current, best: gymStreak.best, unit: 'week' },
       'gate-tasks': { current: gateStreak.current, best: gateStreak.best, unit: 'day' },
       'gate-tests': { current: testStreak.current, best: testStreak.best, unit: 'week' },
@@ -1481,6 +1488,7 @@
   function buildYearHeatmapData(year, categoryId, todoData, gymData, config, todayKey) {
     var idx = buildActivityIndex(todoData, gymData, config);
     var metaByCat = {
+      'daily-tasks': { label: 'Daily Tasks', unitSingular: 'task', unitPlural: 'tasks', map: idx.allCompletedTasksByDate, rules: (config.levels && config.levels.dailyTasks) || config.levels.tasks },
       'gym': { label: 'Gym', unitSingular: 'workout', unitPlural: 'workouts', map: idx.gymByDate, rules: config.levels.gymAndTests },
       'gate-tasks': { label: 'GATE Tasks', unitSingular: 'task', unitPlural: 'tasks', map: idx.gateByDate, rules: config.levels.tasks },
       'gate-tests': { label: 'GATE Tests', unitSingular: 'test', unitPlural: 'tests', map: idx.testByDate, rules: config.levels.gymAndTests },
